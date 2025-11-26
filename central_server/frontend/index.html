@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Server Metrics Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+          sans-serif;
+        background: #0f172a;
+        color: #e5e7eb;
+      }
+      .layout {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      header {
+        padding: 12px 20px;
+        background: linear-gradient(to right, #111827, #1f2937);
+        border-bottom: 1px solid #1f2937;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      header h1 {
+        margin: 0;
+        font-size: 18px;
+      }
+      header span {
+        font-size: 12px;
+        color: #9ca3af;
+      }
+      main {
+        flex: 1;
+        padding: 20px;
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+      .card {
+        background: #020617;
+        border-radius: 12px;
+        border: 1px solid #1f2937;
+        padding: 16px;
+        box-shadow: 0 18px 45px rgba(15, 23, 42, 0.7);
+      }
+      .card h2 {
+        margin: 0 0 8px;
+        font-size: 15px;
+      }
+      .metric-row {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 4px;
+        font-size: 13px;
+      }
+      .metric-label {
+        color: #9ca3af;
+      }
+      .metric-value {
+        font-weight: 500;
+      }
+      .status-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        margin-right: 6px;
+      }
+      .status-ok {
+        background: #22c55e;
+      }
+      .status-bad {
+        background: #ef4444;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        background: rgba(15, 23, 42, 0.8);
+        border: 1px solid #1f2937;
+      }
+      .traffic-yes {
+        color: #22c55e;
+      }
+      .traffic-no {
+        color: #9ca3af;
+      }
+      .toolbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      button {
+        cursor: pointer;
+        border-radius: 999px;
+        border: 1px solid #1f2937;
+        padding: 6px 12px;
+        font-size: 13px;
+        background: #020617;
+        color: #e5e7eb;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      button:hover {
+        background: #020617ee;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      th,
+      td {
+        padding: 6px 8px;
+        border-bottom: 1px solid #111827;
+      }
+      th {
+        text-align: left;
+        color: #9ca3af;
+        font-weight: 500;
+      }
+      tbody tr:hover {
+        background: #020617;
+      }
+      code {
+        font-size: 11px;
+        background: #020617;
+        padding: 2px 4px;
+        border-radius: 4px;
+      }
+      .error {
+        color: #f97316;
+        font-size: 12px;
+        margin-top: 4px;
+      }
+      .diagram-container {
+        position: relative;
+        width: 100%;
+        height: 600px;
+        background: #020617;
+        border: 1px solid #1f2937;
+        border-radius: 12px;
+        overflow: hidden;
+        cursor: grab;
+      }
+      .diagram-container.dragging {
+        cursor: grabbing;
+      }
+      .diagram-container.connecting {
+        cursor: crosshair;
+      }
+      .diagram-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .server-node {
+        position: absolute;
+        width: 120px;
+        height: 80px;
+        background: #1e293b;
+        border: 2px solid #3b82f6;
+        border-radius: 8px;
+        cursor: move;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 8px;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        user-select: none;
+      }
+      .server-node:hover {
+        border-color: #60a5fa;
+        box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+      }
+      .server-node.selected {
+        border-color: #22c55e;
+        box-shadow: 0 6px 16px rgba(34, 197, 94, 0.4);
+      }
+      .server-node.connecting {
+        border-color: #f59e0b;
+        animation: pulse 1s infinite;
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+      }
+      .server-node-title {
+        font-size: 12px;
+        font-weight: 600;
+        color: #e5e7eb;
+        margin-bottom: 4px;
+        text-align: center;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        width: 100%;
+      }
+      .server-node-status {
+        font-size: 10px;
+        color: #9ca3af;
+      }
+      .diagram-controls {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+      }
+      .diagram-info {
+        font-size: 11px;
+        color: #9ca3af;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- React via CDN для простоты, без сборки -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/dayjs@1/dayjs.min.js"></script>
+    <script type="text/javascript" src="./app.js"></script>
+  </body>
+</html>
+
+
